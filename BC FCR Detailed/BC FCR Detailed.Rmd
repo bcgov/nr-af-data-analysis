@@ -87,10 +87,7 @@ Unlike other commodity groups, all detailed livestock data can be found in the m
 tic()
 
 # Load the Livestock table from the main FCR table 
-LivestockFCR <- get_cansim("32-10-0045") 
-
-# Clean the LivestockFCR dataframe
-LivestockFCR <- LivestockFCR %>%
+LivestockFCR <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
@@ -99,24 +96,16 @@ LivestockFCR <- LivestockFCR %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep selected livestock
+  # Keep only British Columbia
   filter(
+    GEO == "British Columbia",
+    Date >= max(Date, na.rm = TRUE) - 10,
     Commodity %in% c(
       "Cattle",
       "Calves",
@@ -204,10 +193,7 @@ The field vegetable FCR entails more stitching of various tables:
 tic()
 
 # Load the Mushroom table
-MushroomFCR <- get_cansim("32-10-0356")
-
-# Clean the MushroomFCR dataframe
-MushroomFCR <- MushroomFCR %>%
+MushroomFCR <- get_cansim("32-10-0356") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
@@ -218,16 +204,8 @@ MushroomFCR <- MushroomFCR %>%
   
   # Keep total area harvested
   filter(
-    Estimates == "Value (fresh and processed), total"
-  ) %>%
-  
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
+    Estimates == "Value (fresh and processed), total",
+    GEO == "British Columbia",
     Date >= max(Date, na.rm = TRUE) - 10
   ) %>%
   
@@ -249,10 +227,7 @@ MushroomFCR <- MushroomFCR %>%
                                    , maxgap = 2))
 
 # Load the Field Vegetable table
-FieldVegFCR <- get_cansim("32-10-0365") 
-
-# Clean the FieldVegFCR dataframe
-FieldVegFCR <- FieldVegFCR %>%
+FieldVegFCR <- get_cansim("32-10-0365") %>%
   
   # Convert Date to year, Estimates and Commodity to character
   mutate(
@@ -263,22 +238,16 @@ FieldVegFCR <- FieldVegFCR %>%
   
   # Keep only the latest year available
   filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
+    Date >= max(Date, na.rm = TRUE) - 10,
   
   # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
+  GEO == "British Columbia",
   
   # Filter only for area planted in hectares
-  filter(
-    Estimates == "Farm gate value (dollars)"
-  ) %>%
+  Estimates == "Farm gate value (dollars)",
   
   # Exclude these commodities because they are further breakdowns that can be suppressed
-  filter(
-    !Commodity %in% c(
+  !Commodity %in% c(
       "Total fresh vegetables",
       "Fresh Chinese cabbage",
       "Fresh regular cabbage",
@@ -307,10 +276,7 @@ FieldVegFCR <- FieldVegFCR %>%
   select(Date, GEO, Commodity, Value)
 
 # Pull FieldVeg total from the main FCR table
-FCR_TotalFieldVeg <- get_cansim("32-10-0045") 
-
-# Clean the FCR_TotalFieldVeg dataframe
-FCR_TotalFieldVeg <- FCR_TotalFieldVeg %>%
+FCR_TotalFieldVeg <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
@@ -319,25 +285,21 @@ FCR_TotalFieldVeg <- FCR_TotalFieldVeg %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep only field vegetable which includes mushrooms
+  # Keep only British Columbia
   filter(
-    Commodity == "Fresh vegetables - field"
+    GEO == "British Columbia",
+    
+  # Keep only the latest year available
+  Date >= max(Date, na.rm = TRUE) - 10,
+  
+  # Keep only field vegetable which includes mushrooms
+  Commodity == "Fresh vegetables - field"
     ) %>%
   
   # Keep only required variables
@@ -434,10 +396,7 @@ Similar to field vegetables, the total fruits column is dropped and then **AllFR
 tic()
 
 # Load the detailed Fruit table
-FruitsFCR <- get_cansim("32-10-0364") 
-
-# Clean the FruitsFCR dataframe
-FruitsFCR <- FruitsFCR %>%
+FruitsFCR <- get_cansim("32-10-0364") %>%
   
   # Convert Date to year, Estimates, farm area and Commodity to character
   mutate(
@@ -448,21 +407,15 @@ FruitsFCR <- FruitsFCR %>%
   
   # Keep only the latest year available
   filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Filter only for area planted in hectares
-  filter(
-    Estimates == "Farm gate value"
-  ) %>%
-  
-  # Exclude these commodities
-  filter(
+    Date >= max(Date, na.rm = TRUE) - 10,
+    
+    # Keep only British Columbia
+    GEO == "British Columbia",
+    
+    # Filter only for area planted in hectares
+    Estimates == "Farm gate value",
+    
+    # Exclude these commodities
     !Commodity %in% c(
       "Total fresh fruit",
       "Fresh apples",
@@ -488,10 +441,7 @@ FruitsFCR <- FruitsFCR %>%
 
 
 # Pull Fruits total from the main FCR table
-FCR_TotalFruits <- get_cansim("32-10-0045")
-
-# Clean the FCR_TotalFruits dataframe
-FCR_TotalFruits <- FCR_TotalFruits %>%
+FCR_TotalFruits <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
@@ -500,25 +450,21 @@ FCR_TotalFruits <- FCR_TotalFruits %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep selected fruits
+  # Keep only British Columbia
   filter(
-    Commodity %in% c(
+    GEO == "British Columbia",
+
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+ 
+  # Keep selected fruits
+  Commodity %in% c(
       "Total fresh fruit",
       "Fresh apples",
       "Fresh blueberries",
@@ -529,7 +475,6 @@ FCR_TotalFruits <- FCR_TotalFruits %>%
   
   # Keep only required variables
   select(Date, GEO, Commodity, Value)
-
 
 # Append both Fruit tables
 AllFruitsFCR <- bind_rows(
@@ -593,10 +538,7 @@ The next part is to load the detailed GH fruit vegetable breakdown from [Table 3
 tic()
 
 # Load the GH Fruit & Veg table
-GHFruitVegFCR <- get_cansim("32-10-0456") 
-
-# Clean the GHFruitVegArea dataframe
-GHFruitVegFCR <- GHFruitVegFCR %>%
+GHFruitVegFCR <- get_cansim("32-10-0456") %>%
   
   # Convert Date to year, Commodity and production value to character
   mutate(
@@ -607,21 +549,15 @@ GHFruitVegFCR <- GHFruitVegFCR %>%
   
   # Keep only the latest year available
   filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
+    Date >= max(Date, na.rm = TRUE) - 10,
+
   # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
+    GEO == "British Columbia",
+
   # Filter only for area
-  filter(
-    `Production and value` == "Farm gate value"
-  ) %>%
+    `Production and value` == "Farm gate value",
 
   # Exclude these commodities
-  filter(
     !Commodity %in% c(
       "Other fresh fruits or vegetables")
   ) %>%
@@ -639,10 +575,7 @@ GHFruitVegFCR <- GHFruitVegFCR %>%
 GHFruitVegFCR$Commodity <- gsub("Fresh", "GH", GHFruitVegFCR$Commodity)
 
 # Pull GH Fruit & Veg total from the main FCR table
-FCR_TotalGHVeg <- get_cansim("32-10-0045") 
-
-# Clean the FCR_TotalGHVeg dataframe
-FCR_TotalGHVeg <- FCR_TotalGHVeg %>%
+FCR_TotalGHVeg <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and and Type of cash receipt to character
   mutate(
@@ -651,24 +584,20 @@ FCR_TotalGHVeg <- FCR_TotalGHVeg %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep only field vegetable which includes mushrooms
+  # Keep only British Columbia
   filter(
+    GEO == "British Columbia",
+
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+
+    # Keep only field vegetable which includes mushrooms
     Commodity == "Fresh vegetables - greenhouse"
   ) %>%
   
@@ -739,10 +668,7 @@ Only data on field floriculture is available so we deduce greenhouse floricultur
 ```{r Floriculture}
 
 # Load the Floriculture Field from the Annual Greenhouse Survey
-FloricultureFieldFCR <- get_cansim("32-10-0452")
-
-# Clean the FloricultureFieldFCR dataframe
-FloricultureFieldFCR <- FloricultureFieldFCR %>%
+FloricultureFieldFCR <- get_cansim("32-10-0452") %>%
   
   # Convert Date to year, Area and GEO to character
   mutate(
@@ -753,16 +679,12 @@ FloricultureFieldFCR <- FloricultureFieldFCR %>%
   
   # Keep only British Columbia
   filter(
-    GEO == "British Columbia"
-  ) %>%
-  
+    GEO == "British Columbia",
+
   # Keep only the latest 10 years
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
+    Date >= max(Date, na.rm = TRUE) - 10,
+
   # Keep only total gross sales
-  filter(
     `Area, production, and sales` == "Total gross sales"
   ) %>%
   
@@ -806,36 +728,27 @@ FloricultureFieldFCR <- FloricultureFieldFCR %>%
 rm(Backcast2015, fit)
 
 # Load the Floriculture data from the main FCR table 
-FCR_Floriculture <- get_cansim("32-10-0045") 
-
-# Clean the FCR_Floriculture dataframe
-FCR_Floriculture <- FCR_Floriculture %>%
+FCR_Floriculture <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
     Date = year(Date),
     `Type of cash receipts` = as.character(`Type of cash receipts`),
-    GEO = as.character(GEO)
-  ) %>%
-  
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
+    GEO = as.character(GEO)) %>%
   
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
+    
+    # Keep only British Columbia
+    filter(GEO == "British Columbia",
+
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
   
   # Keep only total floriculture
-  filter(
     Commodity == "Floriculture products (except flower seeds)"
   ) %>%
   
@@ -894,32 +807,12 @@ Sod estimates from the main FCR table, Table 32-10-0034-01 is suppressed for som
 ```{r Sod}
 
 # Load Sod FCR from Annual Greenhouse Survey
-AllSodFCR <- get_cansim("32-10-0034-01")
-
-# Clean the GHFruitVegArea dataframe
-AllSodFCR <- AllSodFCR %>%
+AllSodFCR <- get_cansim("32-10-0034-01") %>%
   
   # Convert Date to year and production value to character
   mutate(
     Date = year(Date),
     `Area sales and resales` = as.character(`Area sales and resales`)
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep selected types of data
-  filter(
-    `Area sales and resales` %in% c(
-      "Total sod sales",
-      "Gross revenue from sod grown")
   ) %>%
   
   # Rename val_norm to Value
@@ -928,12 +821,17 @@ AllSodFCR <- AllSodFCR %>%
     Type = `Area sales and resales`
   ) %>%
   
-  # Keep only Total sod sales and Gross revenue from sod grown
+  # Keep only the latest year available
   filter(
-    Type %in% c(
-      "Total sod sales",
-      "Gross revenue from sod grown"
-    )
+    Date >= max(Date, na.rm = TRUE) - 10,
+  
+  # Keep only British Columbia
+    GEO == "British Columbia",
+  
+  # Keep selected types of data
+  Type %in% c(
+    "Total sod sales",
+    "Gross revenue from sod grown")
   ) %>%
   
   # Group observations by year and geography
@@ -982,10 +880,7 @@ Total nursery FCR is suppressed for some years in the main FCR table, [Table: 32
 tic()
 
 # Load the main FCR table for floriculture, nursery and sod 
-FCR_FNS <- get_cansim("32-10-0045") 
-
-# Clean the FCR_FNS dataframe
-FCR_FNS <- FCR_FNS %>%
+FCR_FNS <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Estimates to character
   mutate(
@@ -994,24 +889,20 @@ FCR_FNS <- FCR_FNS %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep selected commodities
+  # Keep only British Columbia
   filter(
+    GEO == "British Columbia",
+  
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+  
+  # Keep selected commodities
     Commodity %in% c(
       "Floriculture and nursery products, and sod",
       "Floriculture products (except flower seeds)")
@@ -1019,7 +910,6 @@ FCR_FNS <- FCR_FNS %>%
   
   # Keep only required variables
   select(Date, GEO, Commodity, Value)
-
 
 # Append Sod with FCR_FNS
 FCR_FNS <- bind_rows(
@@ -1067,24 +957,20 @@ FCR_GH_Floriculture_Nursery <- FCR_GH_Floriculture_Nursery %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Value
   rename(
     Value = val_norm
   ) %>%
   
-  # Keep only Sales
+  # Keep only British Columbia
   filter(
-    Output == "Sales"
+    GEO == "British Columbia",
+  
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+  
+  # Keep only Sales
+  Output == "Sales"
   ) %>%
   
   # Keep only required variables
@@ -1187,10 +1073,7 @@ A final residual that needs to be calculated is for all other crops through the 
 tic()
 
 # Load the main FCR table for all other commodities without further breakdown
-AllOtherCropsFCR <- get_cansim("32-10-0045") 
-
-# Clean the AllOtherCropsFCR dataframe
-AllOtherCropsFCR <- AllOtherCropsFCR %>%
+AllOtherCropsFCR <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Type of cash receipts to character
   mutate(
@@ -1199,24 +1082,20 @@ AllOtherCropsFCR <- AllOtherCropsFCR %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep selected commodities
+  # Keep only British Columbia
   filter(
+    GEO == "British Columbia",
+  
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+  
+  # Keep selected commodities
     Commodity %in% c(
       "Total crop receipts",
       "Cannabis seeds, vegetative plants and flowering tops (including leaves)",
@@ -1381,10 +1260,7 @@ Separately, the code below pulls all direct payments and breakdown from the main
 tic()
 
 # Load the main FCR table for direct payments
-AllDirectPaymentsFCR <- get_cansim("32-10-0045") 
-
-# Clean the AllDirectPaymentsFCR dataframe
-AllDirectPaymentsFCR <- AllDirectPaymentsFCR %>%
+AllDirectPaymentsFCR <- get_cansim("32-10-0045") %>%
   
   # Convert Date to year, GEO and Type of cash receipts to character
   mutate(
@@ -1393,24 +1269,20 @@ AllDirectPaymentsFCR <- AllDirectPaymentsFCR %>%
     GEO = as.character(GEO)
   ) %>%
   
-  # Keep only British Columbia
-  filter(
-    GEO == "British Columbia"
-  ) %>%
-  
-  # Keep only the latest year available
-  filter(
-    Date >= max(Date, na.rm = TRUE) - 10
-  ) %>%
-  
   # Rename Type of cash receipts to Commodity
   rename(
     Commodity = `Type of cash receipts`,
     Value = val_norm
   ) %>%
   
-  # Keep selected commodities
+  # Keep only British Columbia
   filter(
+    GEO == "British Columbia",
+  
+  # Keep only the latest year available
+    Date >= max(Date, na.rm = TRUE) - 10,
+
+  # Keep selected commodities
     Commodity %in% c(
       "Crop insurance payments",
       "AgriInvest",
