@@ -349,5 +349,6 @@ setwd("C:/Users/lebautis/OneDrive - Government of BC/SICI Projects Subsite - Pro
 
 # Write the csv file
 
-fwrite(BCA_Farm_Data, "BCA_FarmData_Clean.csv")
+fwrite(MeanInc, "BCA_FarmData_MeanInc.csv")
+fwrite(MedianInc, "BCA_FarmData_MedianInc.csv")
 ```
