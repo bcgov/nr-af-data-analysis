@@ -171,7 +171,7 @@ ggplot(BCA_FarmOp_Count, aes(x = TAXYR, y = REGID_count)) +
 
 ```
 
-## Mean and Median Income 
+## Mean and Median Income
 
 This chunk creates a separate DF that calculates the mean and median income across all farm operations within each unique year, jurisdiction and farm use.
 
@@ -223,6 +223,6 @@ setwd("C:/Users/lebautis/OneDrive - Government of BC/SICI Projects Subsite - Pro
 
 # Write the csv file
 
-fwrite(Median_Incom, "Median Income by QAU and Land Size.csv")
-fwrite(Mean_Incom, "Mean Income by QAU and Land Size.csv")
+fwrite(MedianIncome, "Median Income by QAU and Land Size.csv")
+fwrite(MeanIncome, "Mean Income by QAU and Land Size.csv")
 ```
