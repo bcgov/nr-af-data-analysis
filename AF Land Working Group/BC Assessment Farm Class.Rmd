@@ -13,15 +13,9 @@ knitr::opts_chunk$set(echo = TRUE)
 
 This R markdown was developed to load, clean and analyze BC Assessment microdata on farm classified properties going back to 2015. The microdata includes addresses and is therefore confidential. Please contact ALSTATS\@gov.bc.ca if you have questions.
 
-## Farm Operation Count
+## Set-up
 
-This chunk cleans the original data frame (DF) by:
-
-- Creating a "final income" variable = reported income if adjusted income is null
-
-- Groups by unique farm operations for year, jurisdiction and farm use and takes the mean final income, mean assessed value (of land) and sums the lot size
-
-```{r BC Assessment Farm Class}
+```{r}
 library(data.table)
 library(readr)
 library(dplyr)
@@ -33,6 +27,17 @@ setwd("C:/Users/lebautis/Government of BC/SICI Data Library Subsite - Unpublishe
 BCA_DF <- fread("2015-2024 BCA Farm Data.csv")
 GEO_REF <- fread("GEO_REF.csv")
 FARM_USE_REF <- fread("FARM_USE_REF.csv")
+```
+
+## Farm Operation Count
+
+This chunk cleans the original data frame (DF) by:
+
+- Creating a "final income" variable = reported income if adjusted income is null
+
+- Groups by unique farm operations for year, jurisdiction and farm use and takes the mean final income, mean assessed value (of land) and sums the lot size
+
+```{r BC Assessment Farm Class}
 
 ## Create 'Final Income' variable
 BCA_Farm_Data <- BCA_DF %>% mutate(Final_Income = ifelse(is.na(ADJUSTED_INCOME)==TRUE, 
@@ -65,22 +70,38 @@ BCA_Farm_Data <- BCA_Farm_Data %>% mutate(Income_Ratio
                                                    Avg_Final_Income/Avg_Threshold_Income))
 
 
-## Creating Land Size group
-BCA_Farm_Data <- BCA_Farm_Data %>% mutate(LAND_SIZE_GROUP 
-                                          = ifelse(is.na(Total_Lot_Size_Acres)==TRUE,NA,
-                                                   ifelse(Total_Lot_Size_Acres>10, ">10",
-                                                          ifelse(Total_Lot_Size_Acres>=2, "2 to 10","<2"))))
+# Creating Land Size group
+BCA_Farm_Data <- BCA_Farm_Data %>%
+  mutate(
+    LAND_SIZE_GROUP = case_when(
+      is.na(Total_Lot_Size_Acres) ~ NA_character_,
+      Total_Lot_Size_Acres > 247 ~ ">247",
+      Total_Lot_Size_Acres > 25 ~ "25 to 247",
+      Total_Lot_Size_Acres > 10 ~ "10 to 25",
+      Total_Lot_Size_Acres >= 2 ~ "2 to 10",
+      TRUE ~ "<2"
+    )
+  )
 
-## Creating Income Ratio group
-BCA_Farm_Data <- BCA_Farm_Data %>% mutate(IncomeRatioCount 
-                                          = ifelse(is.na(Income_Ratio)==TRUE,NA,
-                                                   ifelse(Income_Ratio>=3, ">3",
-                                                          ifelse(Income_Ratio>=1, "1 to 3","<1"))))
+# Creating Income Ratio group
+BCA_Farm_Data <- BCA_Farm_Data %>%
+  mutate(
+    IncomeRatioCount = case_when(
+      is.na(Income_Ratio) ~ NA_character_,
+      Income_Ratio >= 3 ~ ">3",
+      Income_Ratio >= 1 ~ "1 to 3",
+      TRUE ~ "<1"
+    )
+  )
 
-## Calculate Value per Acre
-BCA_Farm_Data <- BCA_Farm_Data %>% mutate(Value_per_acre 
-                                          = ifelse(is.na(Total_Assessed_Land)==TRUE,NA,
-                                                   Total_Assessed_Land/Total_Lot_Size_Acres))
+# Calculate Value per Acre
+BCA_Farm_Data <- BCA_Farm_Data %>%
+  mutate(
+    Value_per_acre = case_when(
+      is.na(Total_Assessed_Land) ~ NA_real_,
+      TRUE ~ Total_Assessed_Land / Total_Lot_Size_Acres
+    )
+  )
 
 ## Left Join with GEO_REF
 BCA_Farm_Data <- BCA_Farm_Data %>% left_join(GEO_REF, by=c("JUR_CODE"), suffix=c("_BCA_Farm_Data", "_GEO_REF"))
@@ -118,18 +139,18 @@ ggplot(BCA_FarmOp_Count, aes(x = TAXYR, y = REGID_count)) +
 
 ```
 
-## Median Income Ratio
+## Mean Income & Ratio
 
-This chunk creates a separate DF that calculates the median income ratio across all farm operations within each unique year, jurisdiction and farm use.
+This chunk creates a separate DF that calculates the meanincome ratio across all farm operations within each unique year, jurisdiction and farm use.
 
 ```{r}
 
 ## Create 'Final Income' variable
-MedianIR <- BCA_DF %>% mutate(Final_Income = ifelse(is.na(ADJUSTED_INCOME)==TRUE, 
+MeanInc <- BCA_DF %>% mutate(Final_Income = ifelse(is.na(ADJUSTED_INCOME)==TRUE, 
                                                     REPORTED_INCOME, ADJUSTED_INCOME))
 
 ## Aggregate to unique REGID (farm op)
-MedianIR <- MedianIR %>% group_by(TAXYR, REGID, JUR_CODE, FARM_USE_CODE, PRODUCTION_YEAR) %>% 
+MeanInc <- MeanInc %>% group_by(TAXYR, REGID, JUR_CODE, FARM_USE_CODE, PRODUCTION_YEAR) %>% 
   summarize(
     Avg_Final_Income = mean(Final_Income),
     Avg_Threshold_Income = mean(THRESHOLD_INCOME),
@@ -137,44 +158,185 @@ MedianIR <- MedianIR %>% group_by(TAXYR, REGID, JUR_CODE, FARM_USE_CODE, PRODUCT
     Total_Assessed_Land = sum(TOTAL_ASSESSED_LAND)) %>% 
   arrange(desc(Total_Assessed_Land))
 
-## Creating final income group
-MedianIR <- MedianIR %>% mutate(FINAL_INC_GROUP 
-                                = ifelse(is.na(Avg_Final_Income)==TRUE,NA,
-                                         ifelse(Avg_Final_Income<10000, "<10K",
-                                                ">=10k")))
+# Creating Final Income group
+MeanInc <- MeanInc %>%
+  mutate(
+    FINAL_INC_GROUP = case_when(
+      is.na(Avg_Final_Income) ~ NA_character_,
+      Avg_Final_Income < 10000 ~ "<10K",
+      TRUE ~ ">=10K"
+    )
+  )
 
-## Creating Land Size group
-MedianIR <- MedianIR %>% mutate(LAND_SIZE_GROUP 
-                                = ifelse(is.na(Total_Lot_Size_Acres)==TRUE,NA,
-                                         ifelse(Total_Lot_Size_Acres>10, ">10",
-                                                ifelse(Total_Lot_Size_Acres>=2, "2 to 10","<2"))))
+# Creating Land Size group
+MeanInc <- MeanInc %>%
+  mutate(
+    LAND_SIZE_GROUP = case_when(
+      is.na(Total_Lot_Size_Acres) ~ NA_character_,
+      Total_Lot_Size_Acres > 247 ~ ">247",
+      Total_Lot_Size_Acres > 25 ~ "25 to 247",
+      Total_Lot_Size_Acres > 10 ~ "10 to 25",
+      Total_Lot_Size_Acres >= 2 ~ "2 to 10",
+      TRUE ~ "<2"
+    )
+  )
 
-## Calculated median final and threshold income
-MedianIR <- MedianIR %>% group_by(TAXYR, JUR_CODE, FARM_USE_CODE, FINAL_INC_GROUP, LAND_SIZE_GROUP) %>% 
+## Calculated mean final and threshold income
+MeanInc <- MeanInc %>% group_by(TAXYR, JUR_CODE, FARM_USE_CODE, FINAL_INC_GROUP, LAND_SIZE_GROUP) %>% 
   summarize(
-    Median_Final_Income = median(Avg_Final_Income),
-    Median_Threshold_Income = median(Avg_Threshold_Income)) %>% 
-  arrange(desc(Median_Final_Income))
+    Mean_Final_Income = mean(Avg_Final_Income),
+    Mean_Threshold_Income = mean(Avg_Threshold_Income)) %>% 
+  arrange(desc(Mean_Final_Income))
 
-## Calculated Income Ratio
-MedianIR <- MedianIR %>% mutate(Median_Income_Ratio 
-                                = ifelse(is.na(Median_Final_Income)==TRUE,NA,
-                                         Median_Final_Income/Median_Threshold_Income))
+# Calculate Mean Income Ratio
+MeanInc <- MeanInc %>%
+  mutate(
+    Mean_Income_Ratio = case_when(
+      is.na(Mean_Final_Income) ~ NA_real_,
+      is.na(Mean_Threshold_Income) ~ NA_real_,
+      Mean_Threshold_Income == 0 ~ NA_real_,
+      TRUE ~ Mean_Final_Income / Mean_Threshold_Income
+    )
+  )
 
 ## Left Join with GEO_REF
-MedianIR <- MedianIR %>% left_join(GEO_REF, by=c("JUR_CODE"), suffix=c("_MedianIR", "_GEO_REF"))
+MeanInc <- MeanInc %>% left_join(GEO_REF, by=c("JUR_CODE"), suffix=c("_MeanInc", "_GEO_REF"))
 
 ## Drop unused columns
-MedianIR = subset(MedianIR, select = -c(AREA_CODE, REG_CODE))
+MeanInc = subset(MeanInc, select = -c(AREA_CODE, REG_CODE))
 
 ## Left Join with FARM_USE_REF
-MedianIR <- MedianIR %>% left_join(FARM_USE_REF, by=c("FARM_USE_CODE"), suffix=c("_MedianIR", "_FARM_USE_REF"))
+MeanInc <- MeanInc %>% left_join(FARM_USE_REF, by=c("FARM_USE_CODE"), suffix=c("_MedianIR", "_FARM_USE_REF"))
 
-## Replace Value (NA to "Other")
-MedianIR <- MedianIR %>% mutate(FARM_USE_DESC = ifelse(is.na(FARM_USE_DESC)==TRUE,"Other", FARM_USE_DESC)) %>% 
-  mutate(FARM_USE_GROUP = ifelse(is.na(FARM_USE_GROUP)==TRUE,"Other", FARM_USE_GROUP)) %>% 
-  mutate(FARM_USE_Sector = ifelse(is.na(FARM_USE_Sector)==TRUE,"Other", FARM_USE_Sector)) 
+# Replace NA values with "Other"
+MeanInc <- MeanInc %>%
+  mutate(
+    FARM_USE_DESC = case_when(
+      is.na(FARM_USE_DESC) ~ "Other",
+      TRUE ~ FARM_USE_DESC
+    ),
+    FARM_USE_GROUP = case_when(
+      is.na(FARM_USE_GROUP) ~ "Other",
+      TRUE ~ FARM_USE_GROUP
+    ),
+    FARM_USE_Sector = case_when(
+      is.na(FARM_USE_Sector) ~ "Other",
+      TRUE ~ FARM_USE_Sector
+    )
+  )
 
+```
+
+## Median Income & Ratio
+
+```{r}
+
+library(dplyr)
+
+# Create Final Income variable
+MedianInc <- BCA_DF %>%
+  mutate(
+    Final_Income = case_when(
+      is.na(ADJUSTED_INCOME) ~ REPORTED_INCOME,
+      TRUE ~ ADJUSTED_INCOME
+    )
+  )
+
+# Aggregate to unique REGID (farm operation)
+MedianInc <- MedianInc %>%
+  group_by(TAXYR, REGID, JUR_CODE, FARM_USE_CODE, PRODUCTION_YEAR) %>%
+  summarize(
+    Median_Final_Income = median(Final_Income, na.rm = TRUE),
+    Median_Threshold_Income = median(THRESHOLD_INCOME, na.rm = TRUE),
+    Total_Lot_Size_Acres = sum(LOT_SIZE_ACRES, na.rm = TRUE),
+    Total_Assessed_Land = sum(TOTAL_ASSESSED_LAND, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(Total_Assessed_Land))
+
+# Create Final Income group
+MedianInc <- MedianInc %>%
+  mutate(
+    FINAL_INC_GROUP = case_when(
+      is.na(Median_Final_Income) ~ NA_character_,
+      Median_Final_Income < 10000 ~ "<10K",
+      TRUE ~ ">=10K"
+    )
+  )
+
+# Create Land Size group
+MedianInc <- MedianInc %>%
+  mutate(
+    LAND_SIZE_GROUP = case_when(
+      is.na(Total_Lot_Size_Acres) ~ NA_character_,
+      Total_Lot_Size_Acres > 247 ~ ">247",
+      Total_Lot_Size_Acres > 25 ~ "25 to 247",
+      Total_Lot_Size_Acres > 10 ~ "10 to 25",
+      Total_Lot_Size_Acres >= 2 ~ "2 to 10",
+      TRUE ~ "<2"
+    )
+  )
+
+# Calculate Median Final Income and Median Threshold Income
+MedianInc <- MedianInc %>%
+  group_by(
+    TAXYR, JUR_CODE, FARM_USE_CODE,
+    FINAL_INC_GROUP, LAND_SIZE_GROUP
+  ) %>%
+  summarize(
+    Median_Final_Income = median(Median_Final_Income, na.rm = TRUE),
+    Median_Threshold_Income = median(Median_Threshold_Income, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(Median_Final_Income))
+
+# Calculate Median Income Ratio
+MedianInc <- MedianInc %>%
+  mutate(
+    Median_Income_Ratio = case_when(
+      is.na(Median_Final_Income) ~ NA_real_,
+      is.na(Median_Threshold_Income) ~ NA_real_,
+      Median_Threshold_Income == 0 ~ NA_real_,
+      TRUE ~ Median_Final_Income / Median_Threshold_Income
+    )
+  )
+
+# Left Join with GEO_REF
+MedianInc <- MedianInc %>%
+  left_join(
+    GEO_REF,
+    by = c("JUR_CODE"),
+    suffix = c("_MedianInc", "_GEO_REF")
+  )
+
+# Drop unused columns
+MedianInc <- MedianInc %>%
+  select(-any_of(c("AREA_CODE", "REG_CODE")))
+
+# Left Join with FARM_USE_REF
+MedianInc <- MedianInc %>%
+  left_join(
+    FARM_USE_REF,
+    by = c("FARM_USE_CODE"),
+    suffix = c("_MedianInc", "_FARM_USE_REF")
+  )
+
+# Replace NA values with "Other"
+MedianInc <- MedianInc %>%
+  mutate(
+    FARM_USE_DESC = case_when(
+      is.na(FARM_USE_DESC) ~ "Other",
+      TRUE ~ FARM_USE_DESC
+    ),
+    FARM_USE_GROUP = case_when(
+      is.na(FARM_USE_GROUP) ~ "Other",
+      TRUE ~ FARM_USE_GROUP
+    ),
+    FARM_USE_Sector = case_when(
+      is.na(FARM_USE_Sector) ~ "Other",
+      TRUE ~ FARM_USE_Sector
+    )
+  )
 
 ```
 
