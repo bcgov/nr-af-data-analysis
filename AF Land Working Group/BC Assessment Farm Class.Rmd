@@ -28,6 +28,9 @@ p_load(dplyr,
        stringr,
        tibble)
 
+# Display numbers in standard decimal format rather than scientific notation
+options(scipen = 999)
+
 # Set working directory: SharePoint
 setwd("C:/Users/lebautis/Government of BC/SICI Data Library Subsite - Unpublished Data")
 
@@ -51,30 +54,43 @@ This chunk cleans the original data frame (DF) by:
 BCA_Farm_Data <- BCA_DF %>% mutate(Final_Income = ifelse(is.na(ADJUSTED_INCOME)==TRUE, 
                                                          REPORTED_INCOME, ADJUSTED_INCOME))
 
+# Check Final_Income consistency by REGID and TAXYR
+Income_Check <- BCA_Farm_Data %>%
+  group_by(TAXYR, REGID) %>%
+  summarise(
+    Income_Consistent = n_distinct(Final_Income, na.rm = FALSE) == 1,
+    .groups = "drop"
+  )
+
+
 ## Aggregate to unique REGID (farm op)
 BCA_Farm_Data <- BCA_Farm_Data %>% group_by(TAXYR, REGID, JUR_CODE, FARM_USE_CODE, PRODUCTION_YEAR) %>% 
   summarize(
-    Avg_Final_Income = mean(Final_Income),
-    Avg_Threshold_Income = mean(THRESHOLD_INCOME),
+    Unique_Final_Income = mean(Final_Income),
+    Unique_Threshold_Income = mean(THRESHOLD_INCOME),
     Total_Lot_Size_Acres = sum(LOT_SIZE_ACRES),
     Total_Assessed_Land = sum(TOTAL_ASSESSED_LAND)) %>% 
   arrange(desc(Total_Assessed_Land))
 
+# Check for duplicate REGID within each tax year
+BCA_Farm_Data %>%
+  count(TAXYR, REGID) %>%
+  filter(n > 1)
 
 # Creating Final Income groups
 BCA_Farm_Data <- BCA_Farm_Data %>%
   mutate(
     # Creating <$10K Final Income group
     FINAL_INC_GROUP = case_when(
-      is.na(Avg_Final_Income) ~ NA_character_,
-      Avg_Final_Income < 10000 ~ "<10K",
+      is.na(Unique_Final_Income) ~ NA_character_,
+      Unique_Final_Income < 10000 ~ "<10K",
       TRUE ~ ">=10K"
     ),
     
     # Creating <$2.5K Final Income group
     FINAL_INC_GROUP2 = case_when(
-      is.na(Avg_Final_Income) ~ NA_character_,
-      Avg_Final_Income < 2500 ~ "<2.5K",
+      is.na(Unique_Final_Income) ~ NA_character_,
+      Unique_Final_Income < 2500 ~ "<2.5K",
       TRUE ~ ">=2.5K"
     )
   )
@@ -83,10 +99,10 @@ BCA_Farm_Data <- BCA_Farm_Data %>%
 BCA_Farm_Data <- BCA_Farm_Data %>%
   mutate(
     Income_Ratio = case_when(
-      is.na(Avg_Final_Income) ~ NA_real_,
-      is.na(Avg_Threshold_Income) ~ NA_real_,
-      Avg_Threshold_Income == 0 ~ NA_real_,
-      TRUE ~ Avg_Final_Income / Avg_Threshold_Income
+      is.na(Unique_Final_Income) ~ NA_real_,
+      is.na(Unique_Threshold_Income) ~ NA_real_,
+      Unique_Threshold_Income == 0 ~ NA_real_,
+      TRUE ~ Unique_Final_Income / Unique_Threshold_Income
     )
   )
 
@@ -177,6 +193,35 @@ This chunk creates a separate DF that calculates the mean and median income acro
 
 ```{r}
 
+# Identify income outliers by tax year and farm use
+Income_Outliers <- BCA_Farm_Data %>%
+  group_by(TAXYR, FARM_USE_CODE) %>%
+  mutate(
+    # Calculate quartiles and IQR
+    Q1 = quantile(Unique_Final_Income, 0.25, na.rm = TRUE),
+    Q3 = quantile(Unique_Final_Income, 0.75, na.rm = TRUE),
+    IQR_Value = Q3 - Q1,
+
+    # Calculate lower and upper bounds
+    Lower_Bound = Q1 - 1.5 * IQR_Value,
+    Upper_Bound = Q3 + 1.5 * IQR_Value,
+
+    # Classify outliers
+    Income_Outlier = case_when(
+      is.na(Unique_Final_Income) ~ NA_character_,
+      Unique_Final_Income < Lower_Bound ~ "Lower Outlier",
+      Unique_Final_Income > Upper_Bound ~ "Upper Outlier",
+      TRUE ~ "Normal"
+    )
+  ) %>%
+  ungroup() %>%
+
+  # Retain only outliers
+  filter(Income_Outlier %in% c("Lower Outlier", "Upper Outlier")) %>%
+
+  # Sort by tax year, farm use and income
+  arrange(TAXYR, FARM_USE_CODE, desc(Unique_Final_Income))
+
 # Calculate Mean and Median Income
 Income <- BCA_Farm_Data %>%
   filter(TAXYR == 2024) %>%
@@ -186,32 +231,23 @@ Income <- BCA_Farm_Data %>%
     FARM_USE_DESC
   ) %>%
   summarize(
-    Mean_Income = mean(Avg_Final_Income, na.rm = TRUE),
-    Median_Income = median(Avg_Final_Income, na.rm = TRUE),
+    Mean_Income = mean(Unique_Final_Income, na.rm = TRUE),
+    Median_Income = median(Unique_Final_Income, na.rm = TRUE),
+    REGID_Count = n_distinct(REGID),
     .groups = "drop"
   ) %>%
+  arrange(LAND_SIZE_GROUP) %>%
+  
+  # Re-order columns
+  select(
+    TAXYR,
+    LAND_SIZE_GROUP,
+    FARM_USE_DESC,
+    Median_Income,
+    Mean_Income,
+    REGID_Count
+  )
 
-
-# Pivot long by land size group
-  pivot_longer(
-    cols = c(Mean_Income, Median_Income),
-    names_to = "Income",
-    values_to = "Value"
-  ) %>%
-
-# Pivot wide
-pivot_wider(
-  id_cols = c(TAXYR, FARM_USE_DESC, Income),
-  names_from = LAND_SIZE_GROUP,
-  values_from = Value,
-  values_fill = 0
-)
-
-
-# create separate tables for mean and median
-
-MedianIncome <- Income %>% filter(Income == "Median_Income")
-MeanIncome <- Income %>% filter (Income == "Mean_Income")
 ```
 
 ## Write CSV for analysis
@@ -223,6 +259,5 @@ setwd("C:/Users/lebautis/OneDrive - Government of BC/SICI Projects Subsite - Pro
 
 # Write the csv file
 
-fwrite(MedianIncome, "Median Income by QAU and Land Size.csv")
-fwrite(MeanIncome, "Mean Income by QAU and Land Size.csv")
+fwrite(Income, "Mean Median Income by QAU and Land Size.csv")
 ```
